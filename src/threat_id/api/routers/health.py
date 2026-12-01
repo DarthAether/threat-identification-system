@@ -33,7 +33,7 @@ async def readiness(request: Request) -> dict[str, Any]:
 
     # Database connectivity
     try:
-        from threat_id.db.engine import get_session  # noqa: PLC0415
+        from threat_id.db.engine import get_session
 
         async for session in get_session():
             await session.execute(
@@ -60,7 +60,7 @@ async def readiness(request: Request) -> dict[str, Any]:
     all_healthy = all(checks.values())
     status_code = 200 if all_healthy else 503
 
-    from starlette.responses import JSONResponse  # noqa: PLC0415
+    from starlette.responses import JSONResponse
 
     return JSONResponse(  # type: ignore[return-value]
         status_code=status_code,
@@ -79,7 +79,7 @@ async def startup(request: Request) -> dict[str, str]:
     """
     engine = getattr(request.app.state, "db_engine", None)
     if engine is None:
-        from starlette.responses import JSONResponse  # noqa: PLC0415
+        from starlette.responses import JSONResponse
 
         return JSONResponse(  # type: ignore[return-value]
             status_code=503,

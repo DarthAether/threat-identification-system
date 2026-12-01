@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-from prometheus_client import REGISTRY, CollectorRegistry
-
 from threat_id.observability.metrics import (
     MetricsCollector,
     alerts_fired_total,
@@ -86,11 +83,7 @@ class TestHttpMetrics:
     def test_observe_http_request(self) -> None:
         from threat_id.observability.metrics import http_requests_total
 
-        before = http_requests_total.labels(
-            method="GET", path="/health", status="200"
-        )._value.get()
+        before = http_requests_total.labels(method="GET", path="/health", status="200")._value.get()
         MetricsCollector.observe_http_request("GET", "/health", 200, 0.01)
-        after = http_requests_total.labels(
-            method="GET", path="/health", status="200"
-        )._value.get()
+        after = http_requests_total.labels(method="GET", path="/health", status="200")._value.get()
         assert after == before + 1

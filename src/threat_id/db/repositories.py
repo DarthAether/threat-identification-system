@@ -7,8 +7,9 @@ transaction boundary.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Sequence
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +21,6 @@ from threat_id.db.models import (
     DetectionRecord,
     User,
 )
-
 
 # ── User Repository ────────────────────────────────────────────────────────
 
@@ -125,10 +125,7 @@ class AlertRepository:
     ) -> Sequence[AlertRecord]:
         """Return alerts ordered newest-first with optional ack filter."""
         stmt = (
-            select(AlertRecord)
-            .order_by(AlertRecord.created_at.desc())
-            .limit(limit)
-            .offset(offset)
+            select(AlertRecord).order_by(AlertRecord.created_at.desc()).limit(limit).offset(offset)
         )
         if acknowledged is not None:
             stmt = stmt.where(AlertRecord.acknowledged.is_(acknowledged))
@@ -149,7 +146,7 @@ class AlertRepository:
             return None
         record.acknowledged = True
         record.acknowledged_by = username
-        record.acknowledged_at = datetime.now(timezone.utc)
+        record.acknowledged_at = datetime.now(UTC)
         await self._session.flush()
         return record
 

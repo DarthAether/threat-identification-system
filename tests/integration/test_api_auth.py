@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import UTC, datetime, timedelta
 
-import pytest
-
-from threat_id.core.security import Role, TokenPayload, create_access_token, hash_password
-from threat_id.core.config import JwtSettings
+from threat_id.core.security import Role, TokenPayload, hash_password
 
 
 class TestLoginEndpoint:
@@ -17,6 +13,7 @@ class TestLoginEndpoint:
     def test_valid_credentials_returns_tokens(self, test_client, db_session, test_settings) -> None:
         """Seed a user and authenticate with valid credentials."""
         import asyncio
+
         from threat_id.db.models import User
 
         # Seed a user directly into the session
@@ -41,7 +38,7 @@ class TestLoginEndpoint:
         data = response.json()
         assert "access_token" in data
         assert "refresh_token" in data
-        assert data["token_type"] == "bearer"
+        assert data["token_type"] == "bearer"  # noqa: S105 -- token type label, not a credential.
 
     def test_invalid_credentials_returns_401(self, test_client) -> None:
         response = test_client.post(
@@ -83,7 +80,7 @@ class TestProtectedEndpoints:
             return TokenPayload(
                 sub="viewer-user",
                 role=Role.VIEWER,
-                exp=datetime.now(timezone.utc) + timedelta(hours=1),
+                exp=datetime.now(UTC) + timedelta(hours=1),
                 token_type="access",
             )
 
@@ -98,7 +95,7 @@ class TestProtectedEndpoints:
             return TokenPayload(
                 sub="testuser",
                 role=Role.ADMIN,
-                exp=datetime.now(timezone.utc) + timedelta(hours=1),
+                exp=datetime.now(UTC) + timedelta(hours=1),
                 token_type="access",
             )
 

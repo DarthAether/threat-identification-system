@@ -16,7 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class ApiSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="API_")
 
-    host: str = "0.0.0.0"  # noqa: S104
+    # The container accepts incoming API traffic on its network interface.
+    host: str = "0.0.0.0"  # nosec B104
     port: int = 8000
     cors_origins: list[str] = ["http://localhost:3000"]
     debug: bool = False

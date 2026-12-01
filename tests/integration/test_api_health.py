@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 
 class TestHealthEndpoint:
     """GET /health returns 200 as a liveness probe."""

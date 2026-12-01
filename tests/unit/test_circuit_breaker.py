@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import time
-from unittest.mock import patch
 
 import pytest
 
@@ -38,7 +37,7 @@ class TestClosedState:
         async def fail() -> None:
             raise ValueError("fail")
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="fail"):
             await cb.call(fail)
 
         assert cb.state == CircuitState.CLOSED

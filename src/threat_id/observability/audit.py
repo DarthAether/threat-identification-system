@@ -12,12 +12,14 @@ configured ``audit_retention_days``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import delete
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from threat_id.core.config import ObservabilitySettings
@@ -114,10 +116,8 @@ class AuditLogger:
 
         if self._retention_task is not None:
             self._retention_task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._retention_task
-            except asyncio.CancelledError:
-                pass
             self._retention_task = None
 
         logger.info("audit_logger.stopped")
@@ -188,11 +188,11 @@ class AuditLogger:
         int
             Number of rows deleted.
         """
-        cutoff = datetime.now(timezone.utc) - timedelta(
+        cutoff = datetime.now(UTC) - timedelta(
             days=self._settings.audit_retention_days,
         )
         async with self._session_factory() as session:
             stmt = delete(AuditLogEntry).where(AuditLogEntry.timestamp < cutoff)
             result = await session.execute(stmt)
             await session.commit()
-            return result.rowcount  # type: ignore[return-value]
+            return cast(CursorResult[Any], result).rowcount

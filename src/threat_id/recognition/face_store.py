@@ -86,9 +86,9 @@ class FaceStore:
 
         Returns the number of embeddings loaded.
         """
-        from sqlalchemy import select  # noqa: PLC0415
+        from sqlalchemy import select
 
-        from threat_id.db.models import FaceRecord  # noqa: PLC0415
+        from threat_id.db.models import FaceRecord
 
         stmt = select(FaceRecord).where(FaceRecord.is_active.is_(True))
         result = await session.execute(stmt)

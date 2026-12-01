@@ -7,7 +7,7 @@ Any object satisfying :class:`RecognitionBackend` can be plugged into
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, Sequence, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 

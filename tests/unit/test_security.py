@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import pytest
-from pydantic import SecretStr
 
 from threat_id.core.config import JwtSettings
 from threat_id.core.exceptions import (
@@ -16,7 +15,6 @@ from threat_id.core.exceptions import (
 from threat_id.core.security import (
     ROLE_PERMISSIONS,
     Role,
-    TokenPayload,
     check_permission,
     create_access_token,
     create_refresh_token,
@@ -26,7 +24,7 @@ from threat_id.core.security import (
 )
 
 
-@pytest.fixture()
+@pytest.fixture
 def jwt_settings() -> JwtSettings:
     return JwtSettings(
         secret_key="test-jwt-secret-key",
@@ -84,8 +82,8 @@ class TestJwtTokens:
 
         assert payload.sub == "alice"
         assert payload.role == Role.ADMIN
-        assert payload.token_type == "access"
-        assert payload.exp > datetime.now(timezone.utc)
+        assert payload.token_type == "access"  # noqa: S105 -- token type label, not a credential.
+        assert payload.exp > datetime.now(UTC)
 
     def test_create_and_decode_refresh_token(self, jwt_settings: JwtSettings) -> None:
         token = create_refresh_token("bob", Role.OPERATOR, jwt_settings)
@@ -93,7 +91,7 @@ class TestJwtTokens:
 
         assert payload.sub == "bob"
         assert payload.role == Role.OPERATOR
-        assert payload.token_type == "refresh"
+        assert payload.token_type == "refresh"  # noqa: S105 -- token type label, not a credential.
 
     def test_expired_token_raises_token_expired_error(self, jwt_settings: JwtSettings) -> None:
         expired_settings = JwtSettings(

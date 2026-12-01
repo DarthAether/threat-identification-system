@@ -6,8 +6,6 @@ starts the uvicorn ASGI server.
 
 from __future__ import annotations
 
-import sys
-
 import uvicorn
 
 from threat_id.api.app import create_app

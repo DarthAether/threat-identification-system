@@ -12,23 +12,30 @@
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.routing import Route
 
+from threat_id.alerting.channels.base import AlertChannelProtocol
 from threat_id.api.middleware import (
     CorrelationIdMiddleware,
     RequestLoggingMiddleware,
     register_exception_handlers,
 )
 from threat_id.api.websocket_manager import ConnectionManager
-from threat_id.core.config import Settings, get_settings as _default_get_settings
+from threat_id.core.config import Settings
+from threat_id.core.config import get_settings as _default_get_settings
 from threat_id.core.events import EventBus
 from threat_id.core.logging import setup_logging
 from threat_id.db.engine import close_db, init_db
+from threat_id.detection.protocol import DetectionBackend
+from threat_id.detection.service import DetectionService
+from threat_id.observability.health import HealthChecker
+from threat_id.recognition.service import RecognitionService
 
 logger = structlog.get_logger(__name__)
 
@@ -69,20 +76,21 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("app.recognition_service_ready")
 
     # 6. Alert service
-    from threat_id.alerting.service import AlertService  # noqa: PLC0415
-    from threat_id.alerting.channels.websocket import WebSocketAlertChannel  # noqa: PLC0415
+    from threat_id.alerting.channels.websocket import WebSocketAlertChannel
+    from threat_id.alerting.service import AlertService
 
-    ws_alert_channel = WebSocketAlertChannel()
-    channels = [ws_alert_channel]
+    ws_manager = ConnectionManager()
+    app.state.ws_manager = ws_manager
+    channels: list[AlertChannelProtocol] = [WebSocketAlertChannel(ws_manager)]
 
     # Optionally add configured channels
     if "email" in settings.alert.enabled_channels and settings.email.is_configured:
-        from threat_id.alerting.channels.email import EmailAlertChannel  # noqa: PLC0415
+        from threat_id.alerting.channels.email import EmailAlertChannel
 
         channels.append(EmailAlertChannel(settings.email))
 
     if "webhook" in settings.alert.enabled_channels and settings.webhook.is_configured:
-        from threat_id.alerting.channels.webhook import WebhookAlertChannel  # noqa: PLC0415
+        from threat_id.alerting.channels.webhook import WebhookAlertChannel
 
         channels.append(WebhookAlertChannel(settings.webhook))
 
@@ -90,26 +98,24 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.alert_service = alert_service
 
     # 7. Camera manager
-    from threat_id.camera.manager import CameraManager  # noqa: PLC0415
+    from threat_id.camera.manager import CameraManager
 
     camera_manager = CameraManager(event_bus)
     app.state.camera_manager = camera_manager
-
-    # 8. WebSocket connection manager
-    ws_manager = ConnectionManager()
-    app.state.ws_manager = ws_manager
 
     # 9. Metrics collector (lazy import — may not be installed)
     metrics_collector = _build_metrics_collector(settings)
     app.state.metrics_collector = metrics_collector
 
     # 10. Health checker
-    health_checker = _build_health_checker(settings, engine)
+    health_checker = HealthChecker(session_factory, settings.redis.url)
+    health_checker.set_model_loaded(True)
+    health_checker.set_startup_complete(True)
     app.state.health_checker = health_checker
 
     # 11. Pipeline scheduler
-    from threat_id.pipeline.processor import FrameProcessor  # noqa: PLC0415
-    from threat_id.pipeline.scheduler import PipelineScheduler  # noqa: PLC0415
+    from threat_id.pipeline.processor import FrameProcessor
+    from threat_id.pipeline.scheduler import PipelineScheduler
 
     frame_processor = FrameProcessor(
         detection_service=detection_service,
@@ -141,16 +147,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 # ── Builder helpers ─────────────────────────────────────────────────────────
 
 
-def _build_detection_service(settings: Settings) -> object:
+def _build_detection_service(settings: Settings) -> DetectionService:
     """Instantiate the correct detection backend and wrap it in a service."""
-    from threat_id.detection.service import DetectionService  # noqa: PLC0415
-
+    backend: DetectionBackend
     if settings.detection.backend == "onnx":
-        from threat_id.detection.onnx_backend import OnnxBackend  # noqa: PLC0415
+        from threat_id.detection.onnx_backend import OnnxBackend
 
         backend = OnnxBackend(settings.detection)
     else:
-        from threat_id.detection.yolo_backend import YoloBackend  # noqa: PLC0415
+        from threat_id.detection.yolo_backend import YoloBackend
 
         backend = YoloBackend(settings.detection)
 
@@ -158,11 +163,10 @@ def _build_detection_service(settings: Settings) -> object:
     return DetectionService(settings.detection, backend)
 
 
-def _build_recognition_service(settings: Settings) -> object:
+def _build_recognition_service(settings: Settings) -> RecognitionService:
     """Instantiate the recognition backend, face store, and service."""
-    from threat_id.recognition.deepface_backend import DeepFaceBackend  # noqa: PLC0415
-    from threat_id.recognition.face_store import FaceStore  # noqa: PLC0415
-    from threat_id.recognition.service import RecognitionService  # noqa: PLC0415
+    from threat_id.recognition.deepface_backend import DeepFaceBackend
+    from threat_id.recognition.face_store import FaceStore
 
     backend = DeepFaceBackend(settings.recognition)
     face_store = FaceStore(settings.recognition.faces_dir)
@@ -176,7 +180,7 @@ def _build_metrics_collector(settings: Settings) -> object | None:
     if not settings.observability.prometheus_enabled:
         return None
     try:
-        from threat_id.observability.metrics import MetricsCollector  # noqa: PLC0415
+        from threat_id.observability.metrics import MetricsCollector
 
         return MetricsCollector()
     except ImportError:
@@ -184,30 +188,18 @@ def _build_metrics_collector(settings: Settings) -> object | None:
         return None
 
 
-def _build_health_checker(settings: Settings, engine: object) -> object | None:
-    """Build a health checker if the module is available."""
-    try:
-        from threat_id.observability.health import HealthChecker  # noqa: PLC0415
-
-        return HealthChecker(engine=engine, settings=settings)
-    except (ImportError, TypeError):
-        logger.warning("app.health_checker_not_available")
-        return None
-
-
 # ── Prometheus metrics endpoint ─────────────────────────────────────────────
 
 
-def _make_metrics_endpoint() -> object | None:
+def _make_metrics_endpoint() -> Route | None:
     """Return an ASGI app serving Prometheus metrics, or ``None``."""
     try:
-        from prometheus_client import (  # noqa: PLC0415
+        from prometheus_client import (
             CONTENT_TYPE_LATEST,
             generate_latest,
         )
-        from starlette.requests import Request  # noqa: PLC0415
-        from starlette.responses import Response  # noqa: PLC0415
-        from starlette.routing import Route  # noqa: PLC0415
+        from starlette.requests import Request
+        from starlette.responses import Response
 
         async def metrics_view(request: Request) -> Response:
             body = generate_latest()
@@ -264,14 +256,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
 
     # ── Routers ─────────────────────────────────────────────────────
-    from threat_id.api.routers.health import router as health_router  # noqa: PLC0415
-    from threat_id.api.routers.auth import router as auth_router  # noqa: PLC0415
-    from threat_id.api.routers.detection import router as detection_router  # noqa: PLC0415
-    from threat_id.api.routers.recognition import router as recognition_router  # noqa: PLC0415
-    from threat_id.api.routers.alerts import router as alerts_router  # noqa: PLC0415
-    from threat_id.api.routers.camera import router as camera_router  # noqa: PLC0415
-    from threat_id.api.routers.analytics import router as analytics_router  # noqa: PLC0415
-    from threat_id.api.routers.admin import router as admin_router  # noqa: PLC0415
+    from threat_id.api.routers.admin import router as admin_router
+    from threat_id.api.routers.alerts import router as alerts_router
+    from threat_id.api.routers.analytics import router as analytics_router
+    from threat_id.api.routers.auth import router as auth_router
+    from threat_id.api.routers.camera import router as camera_router
+    from threat_id.api.routers.detection import router as detection_router
+    from threat_id.api.routers.health import router as health_router
+    from threat_id.api.routers.recognition import router as recognition_router
 
     # Health probes at root (no prefix)
     app.include_router(health_router)

@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime, timedelta, timezone
 
 import numpy as np
-import pytest
-
-from threat_id.core.security import Role, TokenPayload
 
 
 class TestDetectEndpoint:

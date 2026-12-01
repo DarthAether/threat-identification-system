@@ -43,7 +43,7 @@ class YoloBackend:
             return
 
         try:
-            import torch  # noqa: PLC0415 — lazy import
+            import torch
 
             logger.info(
                 "yolo.loading_model",
@@ -133,7 +133,7 @@ class YoloBackend:
 
         # Attempt to free GPU cache if torch is available.
         try:
-            import torch  # noqa: PLC0415
+            import torch
 
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()

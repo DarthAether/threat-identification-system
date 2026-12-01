@@ -21,12 +21,14 @@ class ThreatIdError(Exception):
 
 # ── Configuration ────────────────────────────────────────────────────────────
 
+
 class ConfigurationError(ThreatIdError):
     code = "CONFIG_ERROR"
     status_code = 500
 
 
 # ── Camera ───────────────────────────────────────────────────────────────────
+
 
 class CameraError(ThreatIdError):
     code = "CAMERA_ERROR"
@@ -43,6 +45,7 @@ class FrameCaptureError(CameraError):
 
 # ── Detection ────────────────────────────────────────────────────────────────
 
+
 class DetectionError(ThreatIdError):
     code = "DETECTION_ERROR"
     status_code = 500
@@ -57,6 +60,7 @@ class InferenceError(DetectionError):
 
 
 # ── Recognition ──────────────────────────────────────────────────────────────
+
 
 class RecognitionError(ThreatIdError):
     code = "RECOGNITION_ERROR"
@@ -73,6 +77,7 @@ class FaceNotFoundError(RecognitionError):
 
 
 # ── Alerting ─────────────────────────────────────────────────────────────────
+
 
 class AlertError(ThreatIdError):
     code = "ALERT_ERROR"
@@ -92,6 +97,7 @@ class SoundPlaybackError(AlertError):
 
 
 # ── Auth ─────────────────────────────────────────────────────────────────────
+
 
 class AuthError(ThreatIdError):
     code = "AUTH_ERROR"

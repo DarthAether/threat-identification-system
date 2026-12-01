@@ -7,8 +7,9 @@ Each camera runs in its own ``asyncio.Task``.  A shared
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
-from typing import Callable
+from collections.abc import Callable
 
 import structlog
 
@@ -76,7 +77,7 @@ class PipelineScheduler:
         if task is not None and not task.done():
             try:
                 await asyncio.wait_for(task, timeout=5.0)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 task.cancel()
                 logger.warning("scheduler.force_cancelled", camera_id=camera_id)
 
@@ -109,10 +110,8 @@ class PipelineScheduler:
                     camera_id=camera_id,
                 )
                 # Back off when the camera is missing / closed.
-                try:
+                with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop_event.wait(), timeout=2.0)
-                except asyncio.TimeoutError:
-                    pass
                 continue
 
             try:
@@ -135,9 +134,7 @@ class PipelineScheduler:
             elapsed = time.monotonic() - t0
             sleep_time = self._frame_interval - elapsed
             if sleep_time > 0:
-                try:
+                with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop_event.wait(), timeout=sleep_time)
-                except asyncio.TimeoutError:
-                    pass
 
         logger.info("scheduler.loop_stopped", camera_id=camera_id)

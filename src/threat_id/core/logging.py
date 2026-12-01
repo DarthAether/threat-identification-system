@@ -40,6 +40,7 @@ def setup_logging(*, log_level: str = "info", json_output: bool = True) -> None:
         structlog.processors.UnicodeDecoder(),
     ]
 
+    renderer: structlog.types.Processor
     if json_output:
         renderer = structlog.processors.JSONRenderer()
     else:

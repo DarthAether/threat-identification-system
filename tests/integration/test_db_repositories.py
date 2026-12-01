@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from threat_id.core.security import Role, hash_password
-from threat_id.db.models import AlertRecord, AuditLogEntry
 from threat_id.db.repositories import AlertRepository, AuditRepository, UserRepository
-
 
 # ---------------------------------------------------------------------------
 # UserRepository
@@ -53,7 +48,7 @@ class TestUserRepositoryCrud:
     async def test_list_users_active_only(self, db_session: AsyncSession) -> None:
         repo = UserRepository(db_session)
         await repo.create("active_user", hash_password("p"), Role.VIEWER)
-        inactive = await repo.create("inactive_user", hash_password("p"), Role.VIEWER)
+        await repo.create("inactive_user", hash_password("p"), Role.VIEWER)
         await repo.deactivate("inactive_user")
 
         users = await repo.list_users(active_only=True)
@@ -103,7 +98,9 @@ class TestAlertRepositoryCrud:
     async def test_list_recent(self, db_session: AsyncSession) -> None:
         repo = AlertRepository(db_session)
         await repo.create(camera_id="cam-1", severity="high", threat_label="knife", confidence=0.8)
-        await repo.create(camera_id="cam-2", severity="critical", threat_label="gun", confidence=0.9)
+        await repo.create(
+            camera_id="cam-2", severity="critical", threat_label="gun", confidence=0.9
+        )
 
         records = await repo.list_recent(limit=10)
         assert len(records) >= 2

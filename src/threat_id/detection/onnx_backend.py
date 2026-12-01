@@ -51,7 +51,7 @@ class OnnxBackend:
             return
 
         try:
-            import onnxruntime as ort  # noqa: PLC0415
+            import onnxruntime as ort
 
             providers = self._resolve_providers()
             logger.info(
@@ -68,7 +68,9 @@ class OnnxBackend:
             self._input_shape = tuple(model_input.shape)  # e.g. (1, 3, 640, 640)
 
             self._labels = self._load_labels()
-            logger.info("onnx.model_loaded", input_name=self._input_name, input_shape=self._input_shape)
+            logger.info(
+                "onnx.model_loaded", input_name=self._input_name, input_shape=self._input_shape
+            )
 
         except Exception as exc:
             raise ModelLoadError(
@@ -203,7 +205,7 @@ class OnnxBackend:
 
         Falls back to an empty dict if no file is found.
         """
-        from pathlib import Path  # noqa: PLC0415
+        from pathlib import Path
 
         labels_path = Path(self._model_path).with_suffix(".labels")
         if not labels_path.is_file():

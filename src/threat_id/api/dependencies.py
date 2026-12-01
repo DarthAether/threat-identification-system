@@ -68,7 +68,7 @@ def get_current_user(
     """
     settings: Settings = request.app.state.settings
     payload = decode_token(token, settings.jwt)
-    if payload.token_type != "access":
+    if payload.token_type != "access":  # noqa: S105 -- token type label, not a credential.
         raise AuthError("Expected an access token")
     return payload
 

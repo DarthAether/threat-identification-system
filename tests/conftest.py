@@ -2,24 +2,21 @@
 
 from __future__ import annotations
 
-import asyncio
-import tempfile
 from collections.abc import AsyncGenerator
-from dataclasses import dataclass
+from datetime import UTC
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 import pytest
 from sqlalchemy import event as sa_event
 from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 
-from threat_id.alerting.models import AlertPayload
+from tests.factories import make_frame
 from threat_id.core.config import (
     AlertSettings,
     ApiSettings,
@@ -36,18 +33,15 @@ from threat_id.core.config import (
 )
 from threat_id.core.events import EventBus
 from threat_id.db.models import Base
-from threat_id.detection.protocol import DetectionBackend, RawDetection
-from threat_id.recognition.protocol import RawFaceMatch, RecognitionBackend
-
-from tests.factories import make_frame
-
+from threat_id.detection.protocol import RawDetection
+from threat_id.recognition.protocol import RawFaceMatch
 
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def test_settings(tmp_path: Path) -> Settings:
     """Return a Settings instance with test-safe values."""
     return Settings(
@@ -100,10 +94,14 @@ class FakeDetectionBackend:
     """In-memory detection backend returning canned results."""
 
     def __init__(self, detections: list[RawDetection] | None = None) -> None:
-        self._detections = detections or [
-            RawDetection(label="knife", confidence=0.92, x1=10, y1=20, x2=100, y2=200),
-            RawDetection(label="person", confidence=0.88, x1=50, y1=50, x2=200, y2=400),
-        ]
+        self._detections = (
+            detections
+            if detections is not None
+            else [
+                RawDetection(label="knife", confidence=0.92, x1=10, y1=20, x2=100, y2=200),
+                RawDetection(label="person", confidence=0.88, x1=50, y1=50, x2=200, y2=400),
+            ]
+        )
         self._loaded = False
 
     def load_model(self) -> None:
@@ -116,7 +114,7 @@ class FakeDetectionBackend:
         self._loaded = False
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_yolo_backend() -> FakeDetectionBackend:
     """Return a FakeDetectionBackend with canned results."""
     return FakeDetectionBackend()
@@ -131,16 +129,20 @@ class FakeRecognitionBackend:
     """In-memory recognition backend returning canned results."""
 
     def __init__(self, matches: list[RawFaceMatch] | None = None) -> None:
-        self._matches = matches or [
-            RawFaceMatch(
-                identity="john_doe",
-                confidence=0.95,
-                x1=30,
-                y1=40,
-                x2=130,
-                y2=180,
-            ),
-        ]
+        self._matches = (
+            matches
+            if matches is not None
+            else [
+                RawFaceMatch(
+                    identity="john_doe",
+                    confidence=0.95,
+                    x1=30,
+                    y1=40,
+                    x2=130,
+                    y2=180,
+                ),
+            ]
+        )
 
     def compute_embedding(self, face_image: np.ndarray) -> np.ndarray:
         return np.random.default_rng(0).standard_normal(128).astype(np.float32)
@@ -153,7 +155,7 @@ class FakeRecognitionBackend:
         return list(self._matches)
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_deepface_backend() -> FakeRecognitionBackend:
     """Return a FakeRecognitionBackend with canned results."""
     return FakeRecognitionBackend()
@@ -190,7 +192,7 @@ class FakeCamera:
         return self._source_id
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_camera() -> FakeCamera:
     """Return a FakeCamera yielding pre-built frames."""
     return FakeCamera()
@@ -201,7 +203,7 @@ def fake_camera() -> FakeCamera:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def event_bus() -> EventBus:
     """Return a fresh EventBus."""
     return EventBus()
@@ -212,7 +214,7 @@ def event_bus() -> EventBus:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     """Create an async SQLite engine, make all tables, yield a session, then tear down."""
     engine = create_async_engine(
@@ -250,14 +252,19 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def test_client(test_settings: Settings, fake_yolo_backend: FakeDetectionBackend, fake_deepface_backend: FakeRecognitionBackend, db_session: AsyncSession):
+@pytest.fixture
+def test_client(
+    test_settings: Settings,
+    fake_yolo_backend: FakeDetectionBackend,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
     """Create a FastAPI TestClient with dependency overrides for all fakes."""
-    from unittest.mock import AsyncMock, MagicMock
+    from unittest.mock import MagicMock
 
     from fastapi.testclient import TestClient
 
-    from threat_id.api.app import create_app
+    from threat_id.api import app as app_module
     from threat_id.api.dependencies import (
         get_current_user,
         get_db_session,
@@ -268,8 +275,7 @@ def test_client(test_settings: Settings, fake_yolo_backend: FakeDetectionBackend
     from threat_id.core.security import Role, TokenPayload
     from threat_id.detection.service import DetectionService
 
-    # Build the app without lifespan (we override deps instead)
-    app = create_app(settings=test_settings)
+    app = app_module.create_app(settings=test_settings)
 
     # Create real detection service with fake backend
     detection_service = DetectionService(test_settings.detection, fake_yolo_backend)
@@ -277,6 +283,10 @@ def test_client(test_settings: Settings, fake_yolo_backend: FakeDetectionBackend
     # Fake recognition service
     fake_recognition_service = MagicMock()
     fake_recognition_service.recognize.return_value = []
+    monkeypatch.setattr(app_module, "_build_detection_service", lambda _: detection_service)
+    monkeypatch.setattr(
+        app_module, "_build_recognition_service", lambda _: fake_recognition_service
+    )
 
     # Override dependencies
     async def _override_session() -> AsyncGenerator[AsyncSession, None]:
@@ -292,12 +302,12 @@ def test_client(test_settings: Settings, fake_yolo_backend: FakeDetectionBackend
         return fake_recognition_service
 
     def _override_current_user() -> TokenPayload:
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
 
         return TokenPayload(
             sub="testuser",
             role=Role.ADMIN,
-            exp=datetime.now(timezone.utc) + timedelta(hours=1),
+            exp=datetime.now(UTC) + timedelta(hours=1),
             token_type="access",
         )
 
@@ -307,21 +317,10 @@ def test_client(test_settings: Settings, fake_yolo_backend: FakeDetectionBackend
     app.dependency_overrides[get_recognition_service] = _override_recognition_service
     app.dependency_overrides[get_current_user] = _override_current_user
 
-    # Also set app.state attributes the routers may reference
-    app.state.settings = test_settings
-    app.state.detection_service = detection_service
-    app.state.recognition_service = fake_recognition_service
-
-    # Camera manager and event bus on state
+    # Keep camera operations independent from physical devices.
     camera_manager_mock = MagicMock()
     camera_manager_mock.list_cameras.return_value = []
     camera_manager_mock.get_camera.return_value = None
-    app.state.camera_manager = camera_manager_mock
-    app.state.event_bus = EventBus()
-    app.state.ws_manager = MagicMock()
-    app.state.health_checker = None
-    app.state.metrics_collector = None
-    app.state.pipeline_scheduler = MagicMock()
-
     with TestClient(app, raise_server_exceptions=False) as client:
+        app.state.camera_manager = camera_manager_mock
         yield client

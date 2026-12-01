@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-import time
-from unittest.mock import AsyncMock
-
-import pytest
-
 from threat_id.alerting.service import AlertService
 from threat_id.core.config import AlertSettings
 from threat_id.core.events import EventBus, ThreatDetectedEvent
@@ -37,7 +32,7 @@ class TestPerLabelCooldownIndependence:
     async def test_knife_cooldown_does_not_affect_gun(self, event_bus: EventBus) -> None:
         ch = FakeCooldownChannel()
         settings = AlertSettings(cooldown_seconds=60, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         knife_event = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
         gun_event = ThreatDetectedEvent(camera_id="cam1", label="gun", confidence=0.9)
@@ -56,7 +51,7 @@ class TestPerLabelCooldownIndependence:
     async def test_same_label_different_camera_independent(self, event_bus: EventBus) -> None:
         ch = FakeCooldownChannel()
         settings = AlertSettings(cooldown_seconds=60, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         event_cam1 = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
         event_cam2 = ThreatDetectedEvent(camera_id="cam2", label="knife", confidence=0.85)
@@ -76,7 +71,7 @@ class TestCooldownResetAfterExpiry:
         ch = FakeCooldownChannel()
         # Very short cooldown
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         event = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
 
@@ -90,7 +85,7 @@ class TestCooldownResetAfterExpiry:
     async def test_multiple_labels_all_reset(self, event_bus: EventBus) -> None:
         ch = FakeCooldownChannel()
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         for label in ["knife", "gun", "rifle"]:
             event = ThreatDetectedEvent(camera_id="cam1", label=label, confidence=0.85)

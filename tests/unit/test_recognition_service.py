@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from tests.conftest import FakeRecognitionBackend
 from tests.factories import make_frame

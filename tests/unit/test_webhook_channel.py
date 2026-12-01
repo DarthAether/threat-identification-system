@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -120,9 +120,7 @@ class TestWebhookTimeout:
     async def test_timeout_error_raises_delivery_error(self) -> None:
         settings = _configured_settings()
         mock_client = AsyncMock(spec=httpx.AsyncClient)
-        mock_client.post = AsyncMock(
-            side_effect=httpx.ReadTimeout("read timed out")
-        )
+        mock_client.post = AsyncMock(side_effect=httpx.ReadTimeout("read timed out"))
 
         channel = WebhookAlertChannel(settings, http_client=mock_client)
 

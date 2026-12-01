@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from email.message import EmailMessage
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 from tests.factories import make_alert_payload
 from threat_id.alerting.channels.email import EmailAlertChannel
 from threat_id.alerting.models import Severity
-from threat_id.core.circuit_breaker import CircuitBreaker, CircuitBreakerError
+from threat_id.core.circuit_breaker import CircuitBreaker
 from threat_id.core.config import EmailSettings
 from threat_id.core.exceptions import EmailDeliveryError
 
@@ -104,9 +103,11 @@ class TestEmailCircuitBreakerIntegration:
         cb = CircuitBreaker("test_email", failure_threshold=1, recovery_timeout=60.0)
         channel = EmailAlertChannel(_configured_settings(), circuit_breaker=cb)
 
-        with patch.object(channel, "_send_in_executor", side_effect=Exception("fail")):
-            with pytest.raises(EmailDeliveryError):
-                await channel.send(make_alert_payload())
+        with (
+            patch.object(channel, "_send_in_executor", side_effect=Exception("fail")),
+            pytest.raises(EmailDeliveryError),
+        ):
+            await channel.send(make_alert_payload())
 
         # Now circuit is open; next call should also raise
         with pytest.raises(EmailDeliveryError):

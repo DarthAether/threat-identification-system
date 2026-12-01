@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
-import time
-from typing import Any
-from unittest.mock import AsyncMock, MagicMock
-
-import pytest
+from unittest.mock import AsyncMock
 
 from threat_id.alerting.models import AlertPayload, Severity
 from threat_id.alerting.service import AlertService, _map_confidence_to_severity
@@ -46,7 +41,7 @@ class TestAlertDispatch:
         ch1 = FakeChannel("websocket")
         ch2 = FakeChannel("email")
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket", "email"])
-        service = AlertService(event_bus, settings, [ch1, ch2])
+        AlertService(event_bus, settings, [ch1, ch2])
 
         event = ThreatDetectedEvent(
             camera_id="cam1",
@@ -64,7 +59,7 @@ class TestAlertDispatch:
         ch_ws = FakeChannel("websocket")
         ch_email = FakeChannel("email")
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch_ws, ch_email])
+        AlertService(event_bus, settings, [ch_ws, ch_email])
 
         event = ThreatDetectedEvent(camera_id="cam1", label="gun", confidence=0.9)
         await event_bus.publish(event)
@@ -79,7 +74,7 @@ class TestAlertCooldown:
     async def test_cooldown_prevents_duplicate(self, event_bus: EventBus) -> None:
         ch = FakeChannel("websocket")
         settings = AlertSettings(cooldown_seconds=60, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         event = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
         await event_bus.publish(event)
@@ -91,7 +86,7 @@ class TestAlertCooldown:
         ch = FakeChannel("websocket")
         # Very short cooldown for testing
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket"])
-        service = AlertService(event_bus, settings, [ch])
+        AlertService(event_bus, settings, [ch])
 
         event = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
         await event_bus.publish(event)
@@ -133,7 +128,7 @@ class TestDisabledChannelsSkipped:
         ch_ws = FakeChannel("websocket", available=True)
         ch_email = FakeChannel("email", available=False)
         settings = AlertSettings(cooldown_seconds=0, enabled_channels=["websocket", "email"])
-        service = AlertService(event_bus, settings, [ch_ws, ch_email])
+        AlertService(event_bus, settings, [ch_ws, ch_email])
 
         event = ThreatDetectedEvent(camera_id="cam1", label="knife", confidence=0.85)
         await event_bus.publish(event)

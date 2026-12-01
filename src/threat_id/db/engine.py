@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
+)
+from sqlalchemy.ext.asyncio import (
     create_async_engine as _sa_create_async_engine,
 )
 
@@ -82,7 +84,7 @@ def init_db(settings: DatabaseSettings) -> tuple[AsyncEngine, async_sessionmaker
     -------
     tuple[AsyncEngine, async_sessionmaker[AsyncSession]]
     """
-    global _engine, _session_factory  # noqa: PLW0603
+    global _engine, _session_factory
     _engine = create_async_engine(settings)
     _session_factory = create_session_factory(_engine)
     return _engine, _session_factory
@@ -90,7 +92,7 @@ def init_db(settings: DatabaseSettings) -> tuple[AsyncEngine, async_sessionmaker
 
 async def close_db() -> None:
     """Dispose of the engine connection pool — call on shutdown."""
-    global _engine, _session_factory  # noqa: PLW0603
+    global _engine, _session_factory
     if _engine is not None:
         await _engine.dispose()
         _engine = None
@@ -112,9 +114,7 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
     The session is committed on success and rolled back on exception.
     """
     if _session_factory is None:
-        raise RuntimeError(
-            "Database not initialised. Call init_db() during application startup."
-        )
+        raise RuntimeError("Database not initialised. Call init_db() during application startup.")
 
     async with _session_factory() as session:
         try:

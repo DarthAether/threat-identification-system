@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Coroutine
+from datetime import UTC, datetime
+from typing import Any
 
 import structlog
 
@@ -21,9 +22,10 @@ Subscriber = Callable[..., Coroutine[Any, Any, None]]
 
 # ── Event Types ──────────────────────────────────────────────────────────────
 
+
 @dataclass(frozen=True, slots=True)
 class BaseEvent:
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
     correlation_id: str | None = None
 
 
@@ -57,6 +59,7 @@ class CameraStatusEvent(BaseEvent):
 
 # ── Event Bus ────────────────────────────────────────────────────────────────
 
+
 class EventBus:
     """Simple typed pub/sub. All dispatch is fire-and-forget async."""
 
@@ -86,4 +89,6 @@ class EventBus:
         )
         for result in results:
             if isinstance(result, Exception):
-                logger.error("event_bus.handler_error", error=str(result), event=event_type.__name__)
+                logger.error(
+                    "event_bus.handler_error", error=str(result), event_type=event_type.__name__
+                )

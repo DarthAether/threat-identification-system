@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 import structlog
@@ -41,7 +41,7 @@ APP_VERSION = "1.0.0"
 # ── Types ─────────────────────────────────────────────────────────────────────
 
 
-class Status(str, Enum):
+class Status(StrEnum):
     """Aggregate or per-check health status."""
 
     HEALTHY = "healthy"
@@ -190,7 +190,9 @@ class HealthChecker:
                 elapsed = (time.monotonic() - t0) * 1_000
                 if pong:
                     return CheckResult(status=Status.HEALTHY, detail="pong", latency_ms=elapsed)
-                return CheckResult(status=Status.UNHEALTHY, detail="no response", latency_ms=elapsed)
+                return CheckResult(
+                    status=Status.UNHEALTHY, detail="no response", latency_ms=elapsed
+                )
             finally:
                 await client.aclose()
         except Exception as exc:
@@ -214,12 +216,8 @@ class HealthChecker:
             return CheckResult(status=Status.HEALTHY, detail="no cameras registered")
 
         total = len(self._camera_statuses)
-        connected = sum(
-            1 for s in self._camera_statuses.values() if s == "connected"
-        )
-        errored = sum(
-            1 for s in self._camera_statuses.values() if s in ("error", "disconnected")
-        )
+        connected = sum(1 for s in self._camera_statuses.values() if s == "connected")
+        errored = sum(1 for s in self._camera_statuses.values() if s in ("error", "disconnected"))
 
         detail = f"{connected}/{total} connected"
 

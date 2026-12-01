@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 
 from threat_id.detection.models import BoundingBox
 
-
 # ── Domain Models ───────────────────────────────────────────────────────────
 
 

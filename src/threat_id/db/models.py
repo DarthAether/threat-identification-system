@@ -6,7 +6,7 @@ auto-generate migrations from a single metadata object.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -28,7 +28,6 @@ from sqlalchemy.orm import (
 
 from threat_id.core.security import Role
 
-
 # ── Base ────────────────────────────────────────────────────────────────────
 
 
@@ -41,7 +40,7 @@ class Base(DeclarativeBase):
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 # ── User ────────────────────────────────────────────────────────────────────
@@ -56,10 +55,15 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False, default=Role.VIEWER.value)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=_utcnow,
     )
 
     def __repr__(self) -> str:
@@ -78,7 +82,9 @@ class AlertRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
     camera_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     severity: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -109,7 +115,9 @@ class AuditLogEntry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
     camera_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     event_type: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -132,7 +140,9 @@ class DetectionRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
     camera_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -154,10 +164,15 @@ class FaceRecord(Base):
     name: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
     embedding_path: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=_utcnow,
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=_utcnow,
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 

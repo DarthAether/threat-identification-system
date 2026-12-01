@@ -2,15 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
-
-import pytest
-
 from threat_id.core.events import (
-    BaseEvent,
     CameraStatusEvent,
     EventBus,
-    FaceRecognizedEvent,
     ThreatDetectedEvent,
 )
 

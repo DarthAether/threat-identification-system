@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, Request
@@ -22,7 +22,8 @@ from threat_id.api.dependencies import (
     require_role,
 )
 from threat_id.camera.manager import CameraManager
-from threat_id.core.exceptions import CameraError, CameraUnavailableError
+from threat_id.camera.protocol import CameraSource
+from threat_id.core.exceptions import CameraUnavailableError
 from threat_id.core.security import Role, TokenPayload
 
 logger = structlog.get_logger(__name__)
@@ -105,13 +106,16 @@ async def add_camera(
 
     # Determine source type
     if device.startswith("rtsp://") or device.startswith("rtsps://"):
-        from threat_id.camera.rtsp_source import RtspSource  # noqa: PLC0415
+        from threat_id.camera.rtsp_source import RTSPCameraSource
 
-        source = RtspSource(url=device, source_id=body.name or device)
+        source: CameraSource = RTSPCameraSource(rtsp_url=device, camera_id=body.name or device)
     else:
-        from threat_id.camera.opencv_source import OpenCVSource  # noqa: PLC0415
+        from threat_id.camera.opencv_source import OpenCVCameraSource
 
-        source = OpenCVSource(device_index=device, source_id=body.name or device)
+        source = OpenCVCameraSource(
+            source=int(device) if device.isdecimal() else device,
+            camera_id=body.name or device,
+        )
 
     await camera_manager.add_camera(source)
 
@@ -203,10 +207,7 @@ async def camera_status(
         raise CameraUnavailableError(f"Camera '{camera_id}' not found")
 
     scheduler = request.app.state.pipeline_scheduler
-    is_processing = (
-        camera_id in scheduler._tasks
-        and not scheduler._tasks[camera_id].done()
-    )
+    is_processing = camera_id in scheduler._tasks and not scheduler._tasks[camera_id].done()
 
     return CameraStatusResponse(
         id=camera_id,

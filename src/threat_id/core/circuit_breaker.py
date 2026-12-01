@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable, Coroutine
 from enum import StrEnum
-from typing import Any, Callable, Coroutine
+from typing import Any
 
 import structlog
 
@@ -56,11 +57,13 @@ class CircuitBreaker:
 
     @property
     def state(self) -> CircuitState:
-        if self._state == CircuitState.OPEN:
-            if time.monotonic() - self._last_failure_time >= self.recovery_timeout:
-                self._state = CircuitState.HALF_OPEN
-                self._success_count = 0
-                logger.info("circuit_breaker.half_open", name=self.name)
+        if (
+            self._state == CircuitState.OPEN
+            and time.monotonic() - self._last_failure_time >= self.recovery_timeout
+        ):
+            self._state = CircuitState.HALF_OPEN
+            self._success_count = 0
+            logger.info("circuit_breaker.half_open", name=self.name)
         return self._state
 
     async def call(
@@ -80,7 +83,7 @@ class CircuitBreaker:
             result = await func(*args, **kwargs)
         except Exception as exc:
             await self._on_failure()
-            raise exc  # noqa: TRY201
+            raise exc
         else:
             await self._on_success()
             return result

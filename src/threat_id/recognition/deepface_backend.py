@@ -6,8 +6,6 @@ implement the :class:`RecognitionBackend` protocol.
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 import structlog
 
@@ -47,7 +45,7 @@ class DeepFaceBackend:
             If DeepFace fails to produce an embedding.
         """
         try:
-            from deepface import DeepFace  # noqa: PLC0415
+            from deepface import DeepFace
 
             representations = DeepFace.represent(
                 img_path=face_image,
@@ -85,7 +83,7 @@ class DeepFaceBackend:
         list[RawFaceMatch]
         """
         try:
-            from deepface import DeepFace  # noqa: PLC0415
+            from deepface import DeepFace
 
             # Step 1: extract face regions + embeddings from the frame.
             extracted = DeepFace.represent(

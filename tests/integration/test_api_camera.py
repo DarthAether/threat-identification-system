@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 
 class TestCameraListEndpoint:
     """GET /api/v1/cameras — list registered cameras."""

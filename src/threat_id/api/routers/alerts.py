@@ -12,14 +12,12 @@ from typing import Annotated, Any
 
 import structlog
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from threat_id.api.dependencies import (
     get_current_user,
     get_db_session,
-    get_settings,
-    get_ws_manager,
     require_role,
 )
 from threat_id.api.websocket_manager import ConnectionManager
@@ -121,7 +119,7 @@ async def acknowledge_alert(
     record = await repo.acknowledge(alert_id, username=current_user.sub)
 
     if record is None:
-        from threat_id.core.exceptions import ThreatIdError  # noqa: PLC0415
+        from threat_id.core.exceptions import ThreatIdError
 
         class AlertNotFoundError(ThreatIdError):
             code = "ALERT_NOT_FOUND"
@@ -183,7 +181,7 @@ async def alerts_ws(
     settings: Settings = websocket.app.state.settings
     try:
         payload = decode_token(token, settings.jwt)
-        if payload.token_type != "access":
+        if payload.token_type != "access":  # noqa: S105 -- token type label, not a credential.
             await websocket.close(code=4001, reason="Invalid token type")
             return
     except AuthError:

@@ -163,8 +163,9 @@ async def update_role(
     The user is looked up by ID. Because ``UserRepository.update_role``
     operates by username, we first resolve the username from the ID.
     """
-    from sqlalchemy import select  # noqa: PLC0415
-    from threat_id.db.models import User  # noqa: PLC0415
+    from sqlalchemy import select
+
+    from threat_id.db.models import User
 
     stmt = select(User).where(User.id == user_id)
     result = await session.execute(stmt)
@@ -174,7 +175,7 @@ async def update_role(
         raise UserNotFoundError(f"User {user_id} not found")
 
     repo = UserRepository(session)
-    updated = await repo.update_role(user.username, body.role)
+    await repo.update_role(user.username, body.role)
 
     logger.info(
         "admin.role_updated",
@@ -201,8 +202,9 @@ async def deactivate_user(
     current_user: Annotated[TokenPayload, Depends(get_current_user)],
 ) -> dict[str, str]:
     """Soft-delete a user by setting their account to inactive."""
-    from sqlalchemy import select  # noqa: PLC0415
-    from threat_id.db.models import User  # noqa: PLC0415
+    from sqlalchemy import select
+
+    from threat_id.db.models import User
 
     stmt = select(User).where(User.id == user_id)
     result = await session.execute(stmt)

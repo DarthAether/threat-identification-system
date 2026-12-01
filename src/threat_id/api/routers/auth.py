@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Annotated
 
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,7 +92,7 @@ async def refresh(
     """
     payload: TokenPayload = decode_token(body.refresh_token, settings.jwt)
 
-    if payload.token_type != "refresh":
+    if payload.token_type != "refresh":  # noqa: S105 -- token type label, not a credential.
         raise AuthError("Expected a refresh token")
 
     # Re-validate user is still active

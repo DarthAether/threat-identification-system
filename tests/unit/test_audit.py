@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock
 
-import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -39,7 +38,9 @@ def _make_session_factory(session: AsyncSession) -> async_sessionmaker[AsyncSess
 class TestAuditLoggerPersistence:
     """AuditLogger persists events to the database."""
 
-    async def test_threat_event_persisted(self, event_bus: EventBus, db_session: AsyncSession) -> None:
+    async def test_threat_event_persisted(
+        self, event_bus: EventBus, db_session: AsyncSession
+    ) -> None:
         settings = ObservabilitySettings(audit_log_enabled=True)
         factory = _make_session_factory(db_session)
         logger = AuditLogger(event_bus, factory, settings)

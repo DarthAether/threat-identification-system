@@ -93,9 +93,7 @@ class DetectionService:
         self._metrics = metrics
 
         # Pre-compute a set for O(1) threat category lookups.
-        self._threat_categories: set[str] = set(
-            cat.lower() for cat in settings.threat_categories
-        )
+        self._threat_categories: set[str] = {cat.lower() for cat in settings.threat_categories}
         self._confidence_threshold: float = settings.confidence_threshold
 
     # ── Public API ──────────────────────────────────────────────────────

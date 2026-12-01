@@ -7,6 +7,7 @@ services it delegates to.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -19,6 +20,8 @@ from threat_id.core.events import (
     FaceRecognizedEvent,
     ThreatDetectedEvent,
 )
+from threat_id.detection.models import DetectionResult
+from threat_id.recognition.models import FaceMatch
 
 logger = structlog.get_logger(__name__)
 
@@ -29,24 +32,16 @@ logger = structlog.get_logger(__name__)
 class DetectionService(Protocol):
     """Minimal contract for the object-detection backend."""
 
-    async def detect(self, frame: np.ndarray) -> list[dict[str, Any]]:
-        """Return a list of detections.
-
-        Each dict contains at least:
-        ``label`` (str), ``confidence`` (float), ``bbox`` (tuple[int,int,int,int]).
-        """
+    def detect(self, frame: np.ndarray) -> list[DetectionResult]:
+        """Return detections for one frame."""
         ...
 
 
 class RecognitionService(Protocol):
     """Minimal contract for the face-recognition backend."""
 
-    async def recognize(self, frame: np.ndarray) -> list[dict[str, Any]]:
-        """Return a list of face matches.
-
-        Each dict contains at least:
-        ``identity`` (str), ``confidence`` (float).
-        """
+    def recognize(self, frame: np.ndarray) -> list[FaceMatch]:
+        """Return face matches for one frame."""
         ...
 
 
@@ -90,24 +85,20 @@ class FrameProcessor:
         """
         t0 = time.perf_counter()
 
-        detections = await self._detector.detect(frame)
-        face_matches = await self._recogniser.recognize(frame)
+        detections = await asyncio.to_thread(self._detector.detect, frame)
+        face_matches = await asyncio.to_thread(self._recogniser.recognize, frame)
 
         # Publish threat events
         for det in detections:
-            bbox_raw = det.get("bbox", (0, 0, 0, 0))
-            bbox: tuple[int, int, int, int] = (
-                int(bbox_raw[0]),
-                int(bbox_raw[1]),
-                int(bbox_raw[2]),
-                int(bbox_raw[3]),
-            )
+            if not det.is_threat:
+                continue
+            box = det.bbox
             await self._bus.publish(
                 ThreatDetectedEvent(
                     camera_id=camera_id,
-                    label=det["label"],
-                    confidence=det["confidence"],
-                    bbox=bbox,
+                    label=det.label,
+                    confidence=det.confidence,
+                    bbox=(box.x1, box.y1, box.x2, box.y2),
                 )
             )
 
@@ -116,8 +107,8 @@ class FrameProcessor:
             await self._bus.publish(
                 FaceRecognizedEvent(
                     camera_id=camera_id,
-                    identity=match["identity"],
-                    confidence=match["confidence"],
+                    identity=match.identity.name,
+                    confidence=match.confidence,
                 )
             )
 
@@ -132,7 +123,15 @@ class FrameProcessor:
         )
 
         return ProcessingResult(
-            detections=detections,
-            face_matches=face_matches,
+            detections=[
+                {
+                    **det.model_dump(),
+                    "bbox": (det.bbox.x1, det.bbox.y1, det.bbox.x2, det.bbox.y2),
+                }
+                for det in detections
+            ],
+            face_matches=[
+                {**match.model_dump(), "identity": match.identity.name} for match in face_matches
+            ],
             processing_time_ms=elapsed_ms,
         )

@@ -5,8 +5,6 @@
 
 from __future__ import annotations
 
-import base64
-import io
 import time
 from typing import Annotated
 
@@ -24,10 +22,10 @@ from threat_id.api.dependencies import (
     require_role,
 )
 from threat_id.core.security import Role, TokenPayload
-from threat_id.detection.models import BoundingBox, DetectionResult, ThreatLevel
-from threat_id.detection.service import DetectionService
 from threat_id.db.models import DetectionRecord
 from threat_id.db.repositories import DetectionRepository
+from threat_id.detection.models import BoundingBox, DetectionResult, ThreatLevel
+from threat_id.detection.service import DetectionService
 
 logger = structlog.get_logger(__name__)
 
@@ -128,7 +126,7 @@ def _decode_image(data: bytes) -> np.ndarray:
     arr = np.frombuffer(data, dtype=np.uint8)
     frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if frame is None:
-        from threat_id.core.exceptions import DetectionError  # noqa: PLC0415
+        from threat_id.core.exceptions import DetectionError
 
         raise DetectionError("Unable to decode uploaded image")
     return frame

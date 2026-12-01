@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
-import pytest
-
 from tests.conftest import FakeDetectionBackend
 from tests.factories import make_frame
 from threat_id.core.config import DetectionSettings

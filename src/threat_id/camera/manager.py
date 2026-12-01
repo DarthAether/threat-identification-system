@@ -100,6 +100,4 @@ class CameraManager:
     # ── Internals ────────────────────────────────────────────────────
 
     async def _publish_status(self, camera_id: str, status: str) -> None:
-        await self._bus.publish(
-            CameraStatusEvent(camera_id=camera_id, status=status)
-        )
+        await self._bus.publish(CameraStatusEvent(camera_id=camera_id, status=status))

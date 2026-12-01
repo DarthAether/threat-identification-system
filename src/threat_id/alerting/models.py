@@ -7,7 +7,7 @@ used throughout the alerting subsystem.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -34,7 +34,7 @@ class AlertChannel(StrEnum):
 class AlertPayload(BaseModel):
     """Canonical alert payload dispatched to every enabled channel."""
 
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     camera_id: str
     threat_label: str
     confidence: float = Field(ge=0.0, le=1.0)

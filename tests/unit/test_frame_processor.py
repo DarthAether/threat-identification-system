@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
-import pytest
 
 from tests.factories import make_frame
 from threat_id.core.events import (
@@ -13,26 +10,47 @@ from threat_id.core.events import (
     FaceRecognizedEvent,
     ThreatDetectedEvent,
 )
+from threat_id.detection.models import BoundingBox, DetectionResult, ThreatLevel
 from threat_id.pipeline.processor import FrameProcessor, ProcessingResult
+from threat_id.recognition.models import FaceMatch, Identity
+
+
+def _detection(label: str, confidence: float, bbox: tuple[int, int, int, int]) -> DetectionResult:
+    x1, y1, x2, y2 = bbox
+    return DetectionResult(
+        label=label,
+        confidence=confidence,
+        bbox=BoundingBox(x1=x1, y1=y1, x2=x2, y2=y2),
+        is_threat=True,
+        threat_level=ThreatLevel.HIGH,
+    )
+
+
+def _face(name: str, confidence: float) -> FaceMatch:
+    return FaceMatch(
+        identity=Identity(id=name, name=name),
+        confidence=confidence,
+        bbox=BoundingBox(x1=0, y1=0, x2=50, y2=50),
+    )
 
 
 class FakeDetectorForPipeline:
-    """Fake detection service returning dict-based results for the processor."""
+    """Fake detection service returning the production result type."""
 
-    def __init__(self, detections: list[dict[str, Any]] | None = None) -> None:
+    def __init__(self, detections: list[DetectionResult] | None = None) -> None:
         self._detections = detections or []
 
-    async def detect(self, frame: np.ndarray) -> list[dict[str, Any]]:
+    def detect(self, frame: np.ndarray) -> list[DetectionResult]:
         return list(self._detections)
 
 
 class FakeRecognizerForPipeline:
-    """Fake recognition service returning dict-based results for the processor."""
+    """Fake recognition service returning the production result type."""
 
-    def __init__(self, matches: list[dict[str, Any]] | None = None) -> None:
+    def __init__(self, matches: list[FaceMatch] | None = None) -> None:
         self._matches = matches or []
 
-    async def recognize(self, frame: np.ndarray) -> list[dict[str, Any]]:
+    def recognize(self, frame: np.ndarray) -> list[FaceMatch]:
         return list(self._matches)
 
 
@@ -53,12 +71,12 @@ class TestProcessFrameOrchestration:
     async def test_detections_and_faces_returned(self, event_bus: EventBus) -> None:
         detector = FakeDetectorForPipeline(
             detections=[
-                {"label": "knife", "confidence": 0.9, "bbox": (10, 20, 100, 200)},
+                _detection("knife", 0.9, (10, 20, 100, 200)),
             ]
         )
         recognizer = FakeRecognizerForPipeline(
             matches=[
-                {"identity": "alice", "confidence": 0.95},
+                _face("alice", 0.95),
             ]
         )
         processor = FrameProcessor(detector, recognizer, event_bus)
@@ -84,7 +102,7 @@ class TestThreatDetectedEventPublished:
 
         detector = FakeDetectorForPipeline(
             detections=[
-                {"label": "gun", "confidence": 0.88, "bbox": (10, 20, 100, 200)},
+                _detection("gun", 0.88, (10, 20, 100, 200)),
             ]
         )
         recognizer = FakeRecognizerForPipeline()
@@ -107,8 +125,8 @@ class TestThreatDetectedEventPublished:
 
         detector = FakeDetectorForPipeline(
             detections=[
-                {"label": "knife", "confidence": 0.9, "bbox": (0, 0, 50, 50)},
-                {"label": "gun", "confidence": 0.8, "bbox": (60, 60, 120, 120)},
+                _detection("knife", 0.9, (0, 0, 50, 50)),
+                _detection("gun", 0.8, (60, 60, 120, 120)),
             ]
         )
         processor = FrameProcessor(detector, FakeRecognizerForPipeline(), event_bus)
@@ -131,9 +149,7 @@ class TestFaceRecognizedEventPublished:
 
         event_bus.subscribe(FaceRecognizedEvent, handler)
 
-        recognizer = FakeRecognizerForPipeline(
-            matches=[{"identity": "bob", "confidence": 0.92}]
-        )
+        recognizer = FakeRecognizerForPipeline(matches=[_face("bob", 0.92)])
         processor = FrameProcessor(FakeDetectorForPipeline(), recognizer, event_bus)
 
         await processor.process_frame("cam-5", make_frame())

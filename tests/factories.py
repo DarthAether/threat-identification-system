@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
@@ -31,7 +31,7 @@ def make_detection_result(**overrides: Any) -> DetectionResult:
 def make_alert_payload(**overrides: Any) -> AlertPayload:
     """Build an AlertPayload with sensible defaults; override any field."""
     defaults: dict[str, Any] = {
-        "timestamp": datetime.now(timezone.utc),
+        "timestamp": datetime.now(UTC),
         "camera_id": "cam-01",
         "threat_label": "knife",
         "confidence": 0.85,

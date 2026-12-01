@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import structlog
@@ -75,7 +75,7 @@ async def dashboard(
     camera_manager: Annotated[CameraManager, Depends(get_camera_manager)],
 ) -> DashboardResponse:
     """Aggregate statistics for the main dashboard view."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     detection_repo = DetectionRepository(session)
@@ -90,8 +90,9 @@ async def dashboard(
 
     # Threat detections only (labels matching threat categories)
     # We count any detection as a "threat" that was recorded with is_threat=True
-    from sqlalchemy import func, select  # noqa: PLC0415
-    from threat_id.db.models import DetectionRecord  # noqa: PLC0415
+    from sqlalchemy import func, select
+
+    from threat_id.db.models import DetectionRecord
 
     stmt = (
         select(func.count(DetectionRecord.id))
@@ -129,7 +130,7 @@ async def detection_stats(
     camera_id: str | None = Query(None, description="Filter by camera"),
 ) -> DetectionStatsResponse:
     """Return detection counts grouped by label for the specified window."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     time_min = now - timedelta(hours=hours)
 
     repo = DetectionRepository(session)
@@ -162,7 +163,7 @@ async def audit_log(
     offset: int = Query(0, ge=0),
 ) -> AuditResponse:
     """Query the audit log with optional time range and event type filters."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     time_min = (now - timedelta(hours=hours)) if hours else None
 
     repo = AuditRepository(session)
